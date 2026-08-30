@@ -1,0 +1,49 @@
+/// z-invoice-approval WIT world — Invoice review + scoped test-merchant payment.
+///
+/// Imports required host capabilities:
+///   - tenant-context: tenant DID
+///   - logging:        debug / info / error lines
+///   - kv-store:       reads the `secrets` map for the Stripe test API key
+///   - http:           calls Stripe's test-mode PaymentIntents API
+///
+/// The threshold check (review-invoice) is pure logic and runs entirely
+/// inside the enclave with no outbound calls — this is the enforcement
+/// point: an invoice at or above the configured limit can never reach
+/// approve-payment, regardless of what the calling agent claims.
+///
+/// The Stripe secret key is stored in the z: KV map `z:<tid>:secrets` under
+/// the key `stripe_secret_key`, created and populated by the tenant SDK
+/// before the contract runs — same pattern as Terminal3's reference
+/// z-tenant-flight contract.
+package z:invoice-approval@0.1.0;
+
+world invoice-approval {
+    import host:tenant/tenant-context@1.0.0;
+    import host:interfaces/logging@2.1.0;
+    import host:interfaces/kv-store@2.1.0;
+    import host:interfaces/http@2.1.0;
+
+    export contracts;
+}
+
+interface contracts {
+    /// Standard 3-field envelope used by all contracts callable from the node.
+    record generic-input {
+        input:        option<list<u8>>,
+        user-profile: option<list<u8>>,
+        context:      option<list<u8>>,
+    }
+
+    /// Pure decision logic — no outbound calls. Enforces the auto-approve
+    /// threshold inside the enclave so it can't be bypassed by the caller.
+    /// Input  (JSON): { invoice_id, vendor_did, amount, currency }
+    /// Output (JSON): { approved: bool, reason: string }
+    review-invoice: func(req: generic-input) -> result<list<u8>, string>;
+
+    /// Executes the payment via Stripe test mode. Callers should always
+    /// call review-invoice first; approve-payment re-checks the threshold
+    /// itself so it is never safe to call unconditionally.
+    /// Input  (JSON): { invoice_id, vendor_did, amount, currency }
+    /// Output (JSON): { payment_intent_id, status }
+    approve-payment: func(req: generic-input) -> result<list<u8>, string>;
+}

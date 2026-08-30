@@ -1,0 +1,3 @@
+{
+  "host_capabilities": ["kv_store", "logging", "tenant_context", "http"]
+}

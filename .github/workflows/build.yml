@@ -1,0 +1,33 @@
+name: Build TEE contract
+
+on:
+  push:
+    paths:
+      - "t3n-invoice-contract/**"
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: t3n-invoice-contract
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+
+      - name: Run native unit tests
+        run: cargo test --lib
+
+      - name: Build wasm32-wasip2 release
+        run: cargo build --target wasm32-wasip2 --release
+
+      - name: Upload compiled contract
+        uses: actions/upload-artifact@v4
+        with:
+          name: z-invoice-approval-wasm
+          path: t3n-invoice-contract/target/wasm32-wasip2/release/z_invoice_approval.wasm
